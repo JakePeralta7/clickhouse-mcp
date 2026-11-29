@@ -1,0 +1,122 @@
+from __future__ import annotations
+
+import pytest
+
+from clickhouse_mcp.client import execute, validate_identifier, validate_sql
+from tests.fakes import FakeDriver, make_handle
+
+
+@pytest.mark.parametrize(
+    "name", ["analytics", "A", "_x9", "db_2026"]
+)
+def test_valid_identifiers(name: str) -> None:
+    assert validate_identifier(name, "database") == name
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["", "a-b", "a.b", "a`b", "1db", "with space", "x" * 129, "用户", None],
+)
+def test_invalid_identifiers(name: object) -> None:
+    with pytest.raises(ValueError, match="simple identifier"):
+        validate_identifier(name, "database")  # type: ignore[arg-type]
+
+
+def test_sql_allows_trailing_semicolon_and_string_semicolon() -> None:
+    assert validate_sql("SELECT 'a;b';  ") == "SELECT 'a;b'"
+
+
+def test_sql_blanks_comments_but_not_quoted_text() -> None:
+    cleaned = validate_sql("-- note\nSELECT '-- not a comment' /* x */")
+    assert "note" not in cleaned
+    assert "'-- not a comment'" in cleaned
+    assert " x " not in cleaned
+
+
+@pytest.mark.parametrize(
+    "sql",
+    ["", "   ", "SELECT 1; SELECT 2", "\x00SELECT 1", "-- only a comment"],
+)
+def test_invalid_sql(sql: str) -> None:
+    with pytest.raises(ValueError):
+        validate_sql(sql)
+
+
+def test_select_uses_query_with_database_routing() -> None:
+    driver = FakeDriver(
+        rows=[["click", 42]], columns=("event", "count"), summary={"read_rows": 7}
+    )
+    handle = make_handle(driver, timeout=12.0, max_rows=100)
+
+    result = execute(
+        handle,
+        "analytics",
+        "SELECT event, count FROM events",
+        query_id="abc123",
+    )
+
+    assert result == {
+        "database": "analytics",
+        "query_id": "abc123",
+        "columns": ["event", "count"],
+        "data": [["click", 42]],
+        "row_count": 1,
+        "truncated": False,
+        "summary": "OK",
+        "statistics": {"read_rows": 7},
+    }
+    call = driver.query_calls[0]
+    assert call["transport_settings"] is None
+    assert call["settings"]["database"] == "analytics"
+    assert call["settings"]["query_id"] == "abc123"
+    assert call["settings"]["max_execution_time"] == 12.0
+    assert call["settings"]["max_result_rows"] == 101
+    assert call["settings"]["result_overflow_mode"] == "break"
+    assert not driver.command_calls
+
+
+def test_command_uses_driver_command() -> None:
+    driver = FakeDriver(command_value="OK")
+    result = execute(make_handle(driver), "analytics", "CREATE TABLE t (id UInt8)")
+
+    assert result["columns"] == []
+    assert result["data"] == []
+    assert result["row_count"] == 0
+    assert result["summary"] == "OK"
+    assert len(driver.command_calls) == 1
+    assert driver.command_calls[0]["transport_settings"] is None
+    assert driver.command_calls[0]["settings"]["database"] == "analytics"
+    assert not driver.query_calls
+
+
+def test_query_parameters_are_forwarded() -> None:
+    driver = FakeDriver()
+    execute(
+        make_handle(driver),
+        "analytics",
+        "SELECT name FROM system.tables WHERE database = {database:String}",
+        parameters={"database": "analytics"},
+    )
+    assert driver.query_calls[0]["parameters"] == {"database": "analytics"}
+
+
+def test_rows_are_truncated_at_hard_cap() -> None:
+    driver = FakeDriver(rows=[[i] for i in range(5)], columns=("n",))
+    result = execute(make_handle(driver, max_rows=3), "analytics", "SELECT n FROM t")
+
+    assert result["data"] == [[0], [1], [2]]
+    assert result["row_count"] == 3
+    assert result["truncated"] is True
+
+
+def test_max_rows_cannot_exceed_configured_cap() -> None:
+    driver = FakeDriver()
+    with pytest.raises(ValueError, match="CLICKHOUSE_MAX_ROWS"):
+        execute(make_handle(driver, max_rows=10), "analytics", "SELECT 1", max_rows=11)
+    assert not driver.query_calls
+
+
+def test_driver_error_propagates_from_execute() -> None:
+    driver = FakeDriver(error=RuntimeError("boom password=hunter2"))
+    with pytest.raises(RuntimeError, match="password=hunter2"):
+        execute(make_handle(driver), "analytics", "SELECT 1")
