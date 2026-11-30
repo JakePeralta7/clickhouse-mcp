@@ -73,8 +73,14 @@ client handle instead of a global HTTP client.
   instructions and version.
 - Set all four annotation hints: `READ_ONLY` for read-only tools and
   `WRITE_CAPABLE` for `execute_sql` (or any future mutating tool).
-- Tools and helpers stay synchronous. SDK v2 runs them on worker threads, so no
-  mutable session is shared without the driver's own pooling.
+- Tools and helpers stay synchronous. SDK v2 runs each call on an AnyIO worker
+  thread, so one injected client serves concurrent statements. ClickHouse Connect
+  clients are only safe to share with sessions disabled: `create_client` passes
+  `autogenerate_session_id=False` (the driver's documented shared-client mode).
+  Do not reintroduce a generated session ID; overlapping calls then fail with
+  "Attempt to execute concurrent queries within the same session". A lock would
+  serialize tool calls, and per-thread clients would multiply connection pools
+  for session state nothing uses (one statement per call).
 - Raise `ToolError` subclasses for anticipated failures. A plain `RuntimeError`
   reaches the model as a generic `Error executing tool <name>`; use
   `runtime.ClickhouseMcpError(code, message)` instead.

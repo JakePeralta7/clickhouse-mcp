@@ -46,6 +46,15 @@ There is intentionally **no** `CLICKHOUSE_DATABASE` variable. Booleans accept
 `true/false/1/0/yes/no/on/off` (case-insensitive); invalid values abort startup.
 `.env.example` is the canonical list of variables.
 
+## Concurrency
+
+One ClickHouse client serves the whole process, and the MCP SDK runs each
+synchronous tool on a worker thread, so calls can overlap. The client is created
+with `autogenerate_session_id=False`, the driver's supported mode for sharing a
+client across threads; nothing here relies on session state, because every call
+is a single statement and `database`, `readonly` and the row/time caps travel as
+per-request settings.
+
 ## Tools
 
 | Tool | Description | Read-only |

@@ -68,6 +68,14 @@ def create_client(settings: Settings) -> ClientHandle:
         connect_timeout=settings.timeout,
         send_receive_timeout=settings.timeout,
         client_name=f"{_NAME}/{__version__}",
+        # The MCP SDK runs synchronous tools on worker threads, so this one
+        # client serves concurrent statements. With an auto-generated session
+        # ID the driver rejects overlapping calls ("Attempt to execute
+        # concurrent queries within the same session"); disabling sessions is
+        # the driver's documented way to share a client across threads. No
+        # statement here needs session state: every call is one statement and
+        # database/language settings travel per request.
+        autogenerate_session_id=False,
     )
     return ClientHandle(driver=driver, settings=settings)
 

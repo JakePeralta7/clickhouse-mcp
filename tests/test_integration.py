@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -158,6 +160,24 @@ def test_non_finite_values_are_null(client) -> None:
     )
 
     assert result["data"] == [[None, None, None]]
+
+
+def test_shared_client_serves_concurrent_queries(client) -> None:
+    """The MCP SDK runs sync tools on worker threads, so one client sees overlap."""
+    workers = 8
+    barrier = threading.Barrier(workers)
+
+    def run(index: int):
+        barrier.wait()
+        return do_execute_sql(
+            client, "analytics", f"SELECT {index} AS n, sleep(0.2) AS paused"
+        )["data"]
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(run, index) for index in range(workers)]
+        results = [future.result() for future in futures]
+
+    assert sorted(result[0][0] for result in results) == list(range(workers))
 
 
 def test_write_mode_creates_and_drops_in_scratch() -> None:

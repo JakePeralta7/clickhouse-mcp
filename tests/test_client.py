@@ -3,11 +3,13 @@ from __future__ import annotations
 import pytest
 
 from clickhouse_mcp.client import (
+    create_client,
     execute,
     validate_identifier,
     validate_page,
     validate_sql,
 )
+from clickhouse_mcp.server import load_settings
 from tests.fakes import FakeDriver, make_handle
 
 
@@ -225,3 +227,27 @@ def test_driver_error_propagates_from_execute() -> None:
     driver = FakeDriver(error=RuntimeError("boom password=hunter2"))
     with pytest.raises(RuntimeError, match="password=hunter2"):
         execute(make_handle(driver), "analytics", "SELECT 1")
+
+
+def test_create_client_disables_sessions_for_worker_threads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, object] = {}
+    fake_driver = object()
+
+    def fake_get_client(**kwargs: object) -> object:
+        captured.update(kwargs)
+        return fake_driver
+
+    monkeypatch.setattr(
+        "clickhouse_mcp.client.clickhouse_connect.get_client", fake_get_client
+    )
+    settings = load_settings(
+        {"CLICKHOUSE_HOST": "ch.internal", "CLICKHOUSE_USER": "mcp"}
+    )
+
+    handle = create_client(settings)
+
+    assert handle.driver is fake_driver
+    assert handle.settings is settings
+    assert captured["autogenerate_session_id"] is False
