@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM python:3.13-slim AS builder
+FROM python:3.15-slim AS builder
 WORKDIR /app
 
 # Build dependencies for packaged wheels with native/Rust extensions.
@@ -19,7 +19,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv pip install --no-deps --target=/install .
 
 
-FROM python:3.13-slim
+FROM python:3.15-slim
 LABEL org.opencontainers.image.title="clickhouse-mcp" \
       org.opencontainers.image.description="MCP server (stdio) for ClickHouse with per-call database selection." \
       org.opencontainers.image.licenses="MIT"

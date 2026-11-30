@@ -1,0 +1,42 @@
+<evaluation>
+  <qa_pair>
+    <question>How many rows are in the analytics.events table?</question>
+    <answer>4</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which event type occurs exactly twice in analytics.events?</question>
+    <answer>click</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>How many users are stored in analytics.users?</question>
+    <answer>2</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the name of the user with id 2 in analytics.users?</question>
+    <answer>Grace</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which table in the analytics database uses the Delta codec on its ts column?</question>
+    <answer>codec_table</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the sum of the total column in reporting.daily?</question>
+    <answer>30</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>How many rows are in analytics.big?</question>
+    <answer>100000</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which database contains the table named daily?</question>
+    <answer>reporting</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the ClickHouse type of the value column in analytics.events?</question>
+    <answer>Float64</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>How many distinct event types are present in analytics.events?</question>
+    <answer>3</answer>
+  </qa_pair>
+</evaluation>

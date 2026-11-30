@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import dataclasses
+import re
+from pathlib import Path
 
 import pytest
 
 from clickhouse_mcp.server import load_settings
 
 BASE = {"CLICKHOUSE_HOST": "ch.internal", "CLICKHOUSE_USER": "mcp"}
+README = (Path(__file__).resolve().parents[1] / "README.md").read_text(
+    encoding="utf-8"
+)
 
 
 def test_requires_host() -> None:
@@ -29,6 +34,7 @@ def test_defaults() -> None:
     assert settings.verify is True
     assert settings.timeout == 30.0
     assert settings.max_rows == 1000
+    assert settings.allow_write_access is False
 
 
 @pytest.mark.parametrize("raw", ["1", "true", "TRUE", "yes", "on"])
@@ -44,6 +50,19 @@ def test_boolean_false_values(raw: str) -> None:
 def test_invalid_boolean() -> None:
     with pytest.raises(RuntimeError, match="Invalid boolean for CLICKHOUSE_SECURE"):
         load_settings({**BASE, "CLICKHOUSE_SECURE": "maybe"})
+
+
+def test_write_access_is_opt_in() -> None:
+    for raw in ("true", "1", "TRUE", "yes", "on"):
+        settings = load_settings({**BASE, "CLICKHOUSE_ALLOW_WRITE_ACCESS": raw})
+        assert settings.allow_write_access is True
+    for raw in ("false", "0", "no", "off", ""):
+        settings = load_settings({**BASE, "CLICKHOUSE_ALLOW_WRITE_ACCESS": raw})
+        assert settings.allow_write_access is False
+    with pytest.raises(
+        RuntimeError, match="Invalid boolean for CLICKHOUSE_ALLOW_WRITE_ACCESS"
+    ):
+        load_settings({**BASE, "CLICKHOUSE_ALLOW_WRITE_ACCESS": "maybe"})
 
 
 def test_port_bounds() -> None:
@@ -67,7 +86,29 @@ def test_max_rows_validation() -> None:
             load_settings({**BASE, "CLICKHOUSE_MAX_ROWS": raw})
 
 
+def test_documented_boolean_values_match_the_parser() -> None:
+    documented_line = re.search(r"Booleans accept\s+`([^`]+)`", README)
+    assert documented_line
+    documented = set(documented_line.group(1).split("/"))
+
+    accepted: set[str] = set()
+    for raw in ("true", "false", "1", "0", "yes", "no", "on", "off", "maybe"):
+        try:
+            load_settings({**BASE, "CLICKHOUSE_SECURE": raw})
+        except RuntimeError:
+            continue
+        accepted.add(raw)
+
+    assert accepted == documented
+
+
 def test_settings_are_frozen() -> None:
     settings = load_settings(BASE)
     with pytest.raises(dataclasses.FrozenInstanceError):
         settings.host = "other"  # type: ignore[misc]
+
+
+def test_password_is_not_in_the_repr() -> None:
+    settings = load_settings({**BASE, "CLICKHOUSE_PASSWORD": "supersecret"})
+    assert "supersecret" not in repr(settings)
+    assert "password" not in repr(settings)

@@ -12,11 +12,11 @@ concurrency:
 
 jobs:
   test:
-    name: Tests (Python ${{ matrix.python-version }})
+    name: Test (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.12", "3.13"]
+        python-version: ["3.12", "3.15"]
     steps:
       - uses: actions/checkout@v7
 
@@ -24,30 +24,68 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install uv
-        run: pip install uv
+      - uses: astral-sh/setup-uv@v7
 
       - name: Install dependencies
         run: uv sync --group dev
 
-      - name: Run tests
+      - name: Tests
         run: uv run pytest -q
 
   typecheck:
-    name: Type Check (pyright)
+    name: Type check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.12"
 
-      - name: Install uv
-        run: pip install uv
+      - uses: astral-sh/setup-uv@v7
 
       - name: Install dependencies
         run: uv sync --group dev
 
-      - name: Run pyright
+      - name: Type check (pyright)
         run: uv run pyright
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build image
+        run: docker build -t clickhouse-mcp:ci .
+
+  integration:
+    name: Integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Start ClickHouse
+        run: docker compose up -d --wait
+
+      - name: Install dependencies
+        run: uv sync --group dev
+
+      - name: Integration tests
+        env:
+          CLICKHOUSE_INTEGRATION: "1"
+        run: uv run pytest -q -m integration
+
+      - name: ClickHouse logs
+        if: always()
+        run: docker compose logs
+
+      - name: Stop ClickHouse
+        if: always()
+        run: docker compose down -v

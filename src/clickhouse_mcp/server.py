@@ -11,7 +11,7 @@ import logging
 import os
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from clickhouse_mcp import __version__
 from clickhouse_mcp import runtime
@@ -30,12 +30,13 @@ logger = logging.getLogger(__name__)
 class Settings:
     host: str
     user: str
-    password: str
+    password: str = field(repr=False)
     port: int | None
     secure: bool
     verify: bool
     timeout: float
     max_rows: int
+    allow_write_access: bool
 
 
 def env_bool(name: str, env: Mapping[str, str], default: bool) -> bool:
@@ -49,7 +50,7 @@ def env_bool(name: str, env: Mapping[str, str], default: bool) -> bool:
     if value in _FALSE:
         return False
     raise RuntimeError(
-        f"Invalid boolean for {name}: {raw!r} (use true/false/1/0/yes/no)"
+        f"Invalid boolean for {name}: {raw!r} (use true/false/1/0/yes/no/on/off)"
     )
 
 
@@ -111,6 +112,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         verify=env_bool("CLICKHOUSE_VERIFY", env, True),
         timeout=timeout,
         max_rows=max_rows,
+        allow_write_access=env_bool("CLICKHOUSE_ALLOW_WRITE_ACCESS", env, False),
     )
 
 

@@ -6,8 +6,9 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = [
-    "mcp>=2,<3",
-    "clickhouse-connect>=0.8",
+    "mcp>=2.3,<3",
+    "clickhouse-connect>=1.13,<2",
+    "pydantic>=2,<3",
 ]
 
 [project.scripts]
@@ -28,3 +29,6 @@ packages = ["src/clickhouse_mcp"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "integration: tests that need a live ClickHouse (set CLICKHOUSE_INTEGRATION=1)",
+]

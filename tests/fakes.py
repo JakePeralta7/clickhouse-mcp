@@ -87,6 +87,7 @@ def make_handle(
         "verify": True,
         "timeout": 30.0,
         "max_rows": 1000,
+        "allow_write_access": False,
     }
     values.update(overrides)
     return ClientHandle(driver=driver or FakeDriver(), settings=Settings(**values))

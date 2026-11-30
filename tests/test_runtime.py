@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 
 import pytest
@@ -7,6 +8,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from clickhouse_mcp import runtime
 from clickhouse_mcp.runtime import ClickhouseMcpError
+from tests.fakes import FakeDriver, make_handle
 
 
 def test_error_carries_code_and_is_a_tool_error() -> None:
@@ -104,11 +106,82 @@ def test_driver_message_redacts_quoted_literals() -> None:
     assert "[REDACTED]" in str(caught.value)
 
 
+def test_driver_message_redacts_dollar_literals() -> None:
+    @runtime.clickhouse_errors
+    def fails() -> None:
+        raise RuntimeError("Syntax error near $$top_secret_value$$")
+
+    with pytest.raises(ClickhouseMcpError) as caught:
+        fails()
+    assert "top_secret_value" not in str(caught.value)
+    assert "[REDACTED]" in str(caught.value)
+
+
+def test_driver_message_redacts_url_credentials() -> None:
+    @runtime.clickhouse_errors
+    def fails() -> None:
+        raise RuntimeError("connect to http://alice:s3cr3t@ch.internal failed")
+
+    with pytest.raises(ClickhouseMcpError) as caught:
+        fails()
+    assert "s3cr3t" not in str(caught.value)
+    assert "alice:[REDACTED]@" in str(caught.value)
+
+
+def test_driver_message_redacts_bearer_tokens() -> None:
+    @runtime.clickhouse_errors
+    def fails() -> None:
+        raise RuntimeError("Authorization: Bearer abc.def-123")
+
+    with pytest.raises(ClickhouseMcpError) as caught:
+        fails()
+    assert "abc.def-123" not in str(caught.value)
+    assert "Bearer [REDACTED]" in str(caught.value)
+
+
+def test_driver_message_keeps_diagnostic_identifiers() -> None:
+    @runtime.clickhouse_errors
+    def fails(message: str) -> None:
+        raise RuntimeError(message)
+
+    for message, expected in [
+        ("Unknown table 'analytics.events'", "analytics.events"),
+        ("Cannot modify 'max_threads' setting in readonly mode", "max_threads"),
+        ("Syntax error: failed at position 1 ('SELEC')", "SELEC"),
+    ]:
+        with pytest.raises(ClickhouseMcpError) as caught:
+            fails(message)
+        assert expected in str(caught.value)
+
+
 def test_get_client_fails_closed_without_wiring() -> None:
     runtime.set_client(None)
     with pytest.raises(ClickhouseMcpError) as caught:
         runtime.get_client()
     assert caught.value.code == "CONFIG_ERROR"
+
+
+def test_tool_call_log_carries_the_query_id(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    driver = FakeDriver(rows=[["click", 42]], columns=("event", "count"))
+    runtime.set_client(make_handle(driver))
+    caplog.set_level(logging.DEBUG, logger="clickhouse_mcp.runtime")
+    try:
+        asyncio.run(
+            runtime.mcp.call_tool(
+                "execute_sql",
+                {"database": "analytics", "sql": "SELECT event, count FROM events"},
+            )
+        )
+    finally:
+        runtime.set_client(None)
+
+    query_id = driver.query_calls[0]["settings"]["query_id"]
+    assert query_id
+    records = [r for r in caplog.records if r.name == "clickhouse_mcp.runtime"]
+    assert records
+    assert {getattr(record, "correlation_id", None) for record in records} == {query_id}
 
 
 @pytest.fixture(autouse=True)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "0.1.0"
+from clickhouse_mcp._version import __version__
 
 from clickhouse_mcp.server import main
 

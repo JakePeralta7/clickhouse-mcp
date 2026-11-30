@@ -26,6 +26,10 @@ EXPECTED_TOOLS = {
 }
 DB_TOOLS = {"list_tables", "describe_table", "execute_sql"}
 READ_ONLY_TOOLS = {"list_databases", "list_tables", "describe_table"}
+_ENV_LITERAL_KEY = r"""["']([A-Za-z_][A-Za-z0-9_]*)["']"""
+_ENV_READ = re.compile(
+    rf"(?:os\.environ|env)(?:\[{_ENV_LITERAL_KEY}\]|\.get\(\s*{_ENV_LITERAL_KEY})"
+)
 
 
 def _tools() -> object:
@@ -48,8 +52,68 @@ def test_database_is_required_on_every_db_touching_tool() -> None:
 
 def test_read_only_annotations_match_tool_behaviour() -> None:
     for tool in _tools():
-        hint = getattr(tool.annotations, "read_only_hint", None)
-        assert bool(hint) == (tool.name in READ_ONLY_TOOLS), tool.name
+        read_only = tool.name in READ_ONLY_TOOLS
+        annotations = tool.annotations
+        assert annotations is not None, tool.name
+        assert bool(annotations.read_only_hint) == read_only, tool.name
+        assert bool(annotations.destructive_hint) != read_only, tool.name
+        assert bool(annotations.idempotent_hint) == read_only, tool.name
+        assert annotations.open_world_hint is True, tool.name
+
+
+def test_server_metadata_is_exposed() -> None:
+    assert runtime.mcp.name == "clickhouse-mcp"
+    assert runtime.mcp.description
+    assert runtime.mcp.instructions
+    assert runtime.mcp.version
+
+
+def test_output_schemas_describe_the_envelopes() -> None:
+    expected = {
+        "list_databases": {
+            "items",
+            "returned_count",
+            "has_more",
+            "next_offset",
+            "query_id",
+        },
+        "list_tables": {
+            "items",
+            "returned_count",
+            "has_more",
+            "next_offset",
+            "query_id",
+        },
+        "describe_table": {"items", "returned_count", "truncated", "query_id"},
+        "execute_sql": {
+            "database",
+            "query_id",
+            "columns",
+            "data",
+            "row_count",
+            "truncated",
+            "summary",
+            "statistics",
+        },
+    }
+    for tool in _tools():
+        assert tool.output_schema is not None, tool.name
+        assert set(tool.output_schema["properties"]) == expected[tool.name], tool.name
+
+
+def test_input_parameters_have_descriptions() -> None:
+    described = {
+        "database",
+        "table",
+        "sql",
+        "max_rows",
+        "limit",
+        "offset",
+    }
+    for tool in _tools():
+        for name, schema in tool.input_schema.get("properties", {}).items():
+            if name in described:
+                assert schema.get("description"), f"{tool.name}.{name}"
 
 
 def test_tool_descriptions_are_one_line() -> None:
@@ -67,7 +131,14 @@ def test_env_contract() -> None:
     documented = set(re.findall(r"^([A-Z][A-Z0-9_]*)=", ENV_EXAMPLE, re.MULTILINE))
     used: set[str] = set()
     for path in SRC.rglob("*.py"):
-        used.update(re.findall(r"CLICKHOUSE_[A-Z0-9_]+", path.read_text(encoding="utf-8")))
+        text = path.read_text(encoding="utf-8")
+        # Literal tokens catch indirect reads such as env_bool(name, env, default).
+        used.update(re.findall(r"CLICKHOUSE_[A-Z0-9_]+", text))
+        # Read sites catch keys of any prefix, so a new variable cannot bypass the list.
+        for match in _ENV_READ.finditer(text):
+            key = match.group(1) or match.group(2)
+            if key:
+                used.add(key)
     assert used <= documented, f"undocumented env vars: {sorted(used - documented)}"
 
 
@@ -89,7 +160,8 @@ def test_boot_check_with_env_example() -> None:
     env = dict(re.findall(r"^([A-Z][A-Z0-9_]*)=(.*)$", ENV_EXAMPLE, re.MULTILINE))
     settings = load_settings(env)
     assert settings.host == "localhost"
-    assert settings.user == "default"
+    assert settings.user == "mcp_reader"
+    assert settings.allow_write_access is False
     assert {tool.name for tool in _tools()} == EXPECTED_TOOLS
 
 

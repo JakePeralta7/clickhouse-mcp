@@ -8,7 +8,7 @@ updates:
       day: "monday"
       time: "09:00"
 
-  # Docker base image (FROM python:3.13-slim)
+  # Docker base image (FROM python:3.15-slim)
   - package-ecosystem: "docker"
     directory: "/"
     schedule:

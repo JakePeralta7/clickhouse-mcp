@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from clickhouse_mcp import runtime
 from clickhouse_mcp.client import ClientHandle, execute
+from clickhouse_mcp.results import ExecuteSqlResult
+from clickhouse_mcp.schema import DatabaseName, MaxRows, SqlText
 
 
 @runtime.clickhouse_errors
@@ -14,7 +14,7 @@ def do_execute_sql(
     database: str,
     sql: str,
     max_rows: int | None = None,
-) -> dict[str, Any]:
+) -> ExecuteSqlResult:
     """Run one SQL statement in ``database`` and return the standard envelope."""
     return execute(
         client,
@@ -25,19 +25,13 @@ def do_execute_sql(
     )
 
 
-@runtime.mcp.tool()
+@runtime.mcp.tool(annotations=runtime.WRITE_CAPABLE)
 def execute_sql(
-    database: str, sql: str, max_rows: int | None = None
-) -> dict[str, Any]:
-    """Run one SQL statement in ``database`` (SELECT, DDL or DML)."""
-    runtime.logger.debug(
-        "execute_sql",
-        extra={
-            "correlation_id": runtime.current_query_id(),
-            "database": database,
-            "max_rows": max_rows,
-        },
-    )
+    database: DatabaseName,
+    sql: SqlText,
+    max_rows: MaxRows = None,
+) -> ExecuteSqlResult:
+    """Run one SQL statement in ``database`` (read-only by default)."""
     return do_execute_sql(
         runtime.get_client(), database=database, sql=sql, max_rows=max_rows
     )
