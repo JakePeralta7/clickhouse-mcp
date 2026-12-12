@@ -13,8 +13,7 @@ import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from clickhouse_mcp import __version__
-from clickhouse_mcp import runtime
+from clickhouse_mcp import __version__, runtime
 from clickhouse_mcp.client import create_client
 
 _TRUE = {"1", "true", "yes", "on"}
@@ -49,9 +48,7 @@ def env_bool(name: str, env: Mapping[str, str], default: bool) -> bool:
         return True
     if value in _FALSE:
         return False
-    raise RuntimeError(
-        f"Invalid boolean for {name}: {raw!r} (use true/false/1/0/yes/no/on/off)"
-    )
+    raise RuntimeError(f"Invalid boolean for {name}: {raw!r} (use true/false/1/0/yes/no/on/off)")
 
 
 def _env_int(name: str, raw: str, *, minimum: int, maximum: int | None = None) -> int:
@@ -79,11 +76,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     password = env.get("CLICKHOUSE_PASSWORD", "")
 
     port_raw = env.get("CLICKHOUSE_PORT", "").strip()
-    port = (
-        _env_int("CLICKHOUSE_PORT", port_raw, minimum=1, maximum=65535)
-        if port_raw
-        else None
-    )
+    port = _env_int("CLICKHOUSE_PORT", port_raw, minimum=1, maximum=65535) if port_raw else None
 
     timeout_raw = env.get("CLICKHOUSE_TIMEOUT", "").strip()
     if timeout_raw:
@@ -148,7 +141,6 @@ def main() -> None:
 # Import domain modules for their tool-registration side effects. They import
 # the shared runtime, not this module, so there is no import cycle.
 from clickhouse_mcp.helpers import databases, queries, tables  # noqa: E402,F401
-
 
 if __name__ == "__main__":
     main()

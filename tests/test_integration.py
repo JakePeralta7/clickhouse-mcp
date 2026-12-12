@@ -72,9 +72,7 @@ def test_list_databases_includes_seed_databases(client) -> None:
 
 def test_list_tables_paginates(client) -> None:
     first = do_list_tables(client, "analytics", limit=2, offset=0)
-    second = do_list_tables(
-        client, "analytics", limit=2, offset=first["next_offset"]
-    )
+    second = do_list_tables(client, "analytics", limit=2, offset=first["next_offset"])
 
     assert first["returned_count"] == 2
     assert first["has_more"] is True
@@ -98,9 +96,7 @@ def test_describe_table_includes_codec(client) -> None:
 
 def test_read_only_rejects_writes(client) -> None:
     with pytest.raises(ClickhouseMcpError) as caught:
-        do_execute_sql(
-            client, "scratch", "CREATE TABLE scratch.blocked (x UInt8) ENGINE = Memory"
-        )
+        do_execute_sql(client, "scratch", "CREATE TABLE scratch.blocked (x UInt8) ENGINE = Memory")
 
     assert caught.value.code == "INVALID_INPUT"
 
@@ -155,9 +151,7 @@ def test_row_cap_limits_the_fetched_rows(client) -> None:
 
 
 def test_non_finite_values_are_null(client) -> None:
-    result = do_execute_sql(
-        client, "analytics", "SELECT nan AS n, inf AS i, -inf AS ni"
-    )
+    result = do_execute_sql(client, "analytics", "SELECT nan AS n, inf AS i, -inf AS ni")
 
     assert result["data"] == [[None, None, None]]
 
@@ -169,9 +163,9 @@ def test_shared_client_serves_concurrent_queries(client) -> None:
 
     def run(index: int):
         barrier.wait()
-        return do_execute_sql(
-            client, "analytics", f"SELECT {index} AS n, sleep(0.2) AS paused"
-        )["data"]
+        return do_execute_sql(client, "analytics", f"SELECT {index} AS n, sleep(0.2) AS paused")[
+            "data"
+        ]
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [pool.submit(run, index) for index in range(workers)]

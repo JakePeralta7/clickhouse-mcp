@@ -14,9 +14,7 @@ def test_lists_tables_with_bound_database_parameter() -> None:
     )
     result = do_list_tables(make_handle(driver), database="analytics")
 
-    assert result["items"] == [
-        {"name": "events", "engine": "MergeTree", "comment": "click stream"}
-    ]
+    assert result["items"] == [{"name": "events", "engine": "MergeTree", "comment": "click stream"}]
     assert result["returned_count"] == 1
     assert result["has_more"] is False
     assert result["next_offset"] is None

@@ -47,9 +47,7 @@ def test_read_queries_send_readonly_settings() -> None:
 def test_query_level_settings_are_rejected_in_read_only_mode() -> None:
     driver = FakeDriver()
     with pytest.raises(ClickhouseMcpError) as caught:
-        do_execute_sql(
-            make_handle(driver), "analytics", "SELECT 1 SETTINGS max_threads=4"
-        )
+        do_execute_sql(make_handle(driver), "analytics", "SELECT 1 SETTINGS max_threads=4")
 
     assert caught.value.code == "INVALID_INPUT"
     assert "SETTINGS" in str(caught.value)
@@ -84,9 +82,7 @@ def test_writes_enabled_leaves_clickhouse_settings_alone() -> None:
 def test_writes_are_rejected_by_default() -> None:
     driver = FakeDriver()
     with pytest.raises(ClickhouseMcpError) as caught:
-        do_execute_sql(
-            make_handle(driver), "analytics", "CREATE TABLE t (x UInt8) ENGINE = Memory"
-        )
+        do_execute_sql(make_handle(driver), "analytics", "CREATE TABLE t (x UInt8) ENGINE = Memory")
 
     assert caught.value.code == "INVALID_INPUT"
     assert "CLICKHOUSE_ALLOW_WRITE_ACCESS" in str(caught.value)

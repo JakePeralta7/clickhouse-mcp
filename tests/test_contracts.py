@@ -170,9 +170,7 @@ def test_invalid_database_surfaces_a_coded_tool_error() -> None:
     try:
         with pytest.raises(ToolError) as caught:
             asyncio.run(
-                runtime.mcp.call_tool(
-                    "execute_sql", {"database": "bad-name", "sql": "SELECT 1"}
-                )
+                runtime.mcp.call_tool("execute_sql", {"database": "bad-name", "sql": "SELECT 1"})
             )
         assert "INVALID_INPUT" in str(caught.value)
     finally:

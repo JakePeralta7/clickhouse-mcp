@@ -19,8 +19,7 @@ def do_list_databases(
     result = execute(
         client,
         "system",
-        "SELECT name FROM system.databases ORDER BY name "
-        f"LIMIT {limit + 1} OFFSET {offset}",
+        f"SELECT name FROM system.databases ORDER BY name LIMIT {limit + 1} OFFSET {offset}",
         max_rows=limit,
         query_id=runtime.current_query_id(),
     )
@@ -42,6 +41,4 @@ def list_databases(
     offset: Offset = 0,
 ) -> ListDatabasesResult:
     """List databases visible to the configured ClickHouse user."""
-    return do_list_databases(
-        runtime.get_client(), limit=limit, offset=offset
-    )
+    return do_list_databases(runtime.get_client(), limit=limit, offset=offset)

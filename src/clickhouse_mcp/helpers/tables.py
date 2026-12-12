@@ -47,7 +47,7 @@ def do_list_tables(
     columns = result["columns"]
     items: list[TableItem] = []
     for row in rows:
-        values = dict(zip(columns, row))
+        values = dict(zip(columns, row, strict=False))
         comment = values.get("comment")
         items.append(
             {
@@ -82,7 +82,7 @@ def do_describe_table(
     columns = result["columns"]
     items: list[DescribeTableItem] = []
     for row in result["data"]:
-        values = dict(zip(columns, row))
+        values = dict(zip(columns, row, strict=False))
         items.append(
             {
                 "name": _text(values.get("name")),
@@ -109,9 +109,7 @@ def list_tables(
     offset: Offset = 0,
 ) -> ListTablesResult:
     """List tables in ``database`` (paginated)."""
-    return do_list_tables(
-        runtime.get_client(), database=database, limit=limit, offset=offset
-    )
+    return do_list_tables(runtime.get_client(), database=database, limit=limit, offset=offset)
 
 
 @runtime.mcp.tool(annotations=runtime.READ_ONLY)

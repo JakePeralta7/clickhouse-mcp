@@ -73,9 +73,7 @@ def test_sql_is_redacted_from_logs(caplog: pytest.LogCaptureFixture) -> None:
         return "ok"
 
     assert tool(database="analytics", sql="SELECT secret_literal") == "ok"
-    safe_args = next(
-        record.safe_args for record in caplog.records if hasattr(record, "safe_args")
-    )
+    safe_args = next(record.safe_args for record in caplog.records if hasattr(record, "safe_args"))
     assert safe_args["sql"] == "[REDACTED]"
     assert "secret_literal" not in str(safe_args)
 
@@ -88,9 +86,7 @@ def test_positional_sql_is_also_redacted(caplog: pytest.LogCaptureFixture) -> No
         return "ok"
 
     assert tool("analytics", "SELECT secret_literal") == "ok"
-    safe_args = next(
-        record.safe_args for record in caplog.records if hasattr(record, "safe_args")
-    )
+    safe_args = next(record.safe_args for record in caplog.records if hasattr(record, "safe_args"))
     assert safe_args["sql"] == "[REDACTED]"
     assert "secret_literal" not in str(safe_args)
 

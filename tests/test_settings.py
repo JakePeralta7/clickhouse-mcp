@@ -9,9 +9,7 @@ import pytest
 from clickhouse_mcp.server import load_settings
 
 BASE = {"CLICKHOUSE_HOST": "ch.internal", "CLICKHOUSE_USER": "mcp"}
-README = (Path(__file__).resolve().parents[1] / "README.md").read_text(
-    encoding="utf-8"
-)
+README = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
 
 
 def test_requires_host() -> None:
@@ -59,9 +57,7 @@ def test_write_access_is_opt_in() -> None:
     for raw in ("false", "0", "no", "off", ""):
         settings = load_settings({**BASE, "CLICKHOUSE_ALLOW_WRITE_ACCESS": raw})
         assert settings.allow_write_access is False
-    with pytest.raises(
-        RuntimeError, match="Invalid boolean for CLICKHOUSE_ALLOW_WRITE_ACCESS"
-    ):
+    with pytest.raises(RuntimeError, match="Invalid boolean for CLICKHOUSE_ALLOW_WRITE_ACCESS"):
         load_settings({**BASE, "CLICKHOUSE_ALLOW_WRITE_ACCESS": "maybe"})
 
 

@@ -34,8 +34,7 @@ mcp = MCPServer(
     _NAME,
     title="ClickHouse",
     description=(
-        "ClickHouse SQL access over MCP with per-call database selection and "
-        "read-only defaults."
+        "ClickHouse SQL access over MCP with per-call database selection and read-only defaults."
     ),
     instructions=(
         "ClickHouse MCP. Every database-touching tool requires `database` as a "
@@ -65,20 +64,14 @@ correlation_id: ContextVar[str | None] = ContextVar("correlation_id", default=No
 
 _client: ClientHandle | None = None
 
-_SENSITIVE_KEY = re.compile(
-    r"(token|secret|password|passwd|pwd|credential)", re.IGNORECASE
-)
+_SENSITIVE_KEY = re.compile(r"(token|secret|password|passwd|pwd|credential)", re.IGNORECASE)
 _SENSITIVE_VALUE = re.compile(
     r"(?i)\b(password|passwd|pwd|token|secret|credential)\s*[:=]\s*([^\s,;]+)"
 )
-_URL_USERINFO = re.compile(
-    r"(?i)\b([a-z][a-z0-9+.-]*://[^/\s:@]+):([^@\s/]+)@"
-)
+_URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://[^/\s:@]+):([^@\s/]+)@")
 _BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
 _QUOTED = re.compile(r"'([^'\\]|\\.)*'|\"([^\"\\]|\\.)*\"|`([^`\\]|\\.)*`")
-_DOLLAR_QUOTED = re.compile(
-    r"(\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$).*?\1", re.DOTALL
-)
+_DOLLAR_QUOTED = re.compile(r"(\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$).*?\1", re.DOTALL)
 _IDENTIFIERISH = re.compile(r"[A-Za-z_][A-Za-z0-9_.]*")
 _DIAGNOSTIC_CONTEXT = re.compile(
     r"(?i)\b(table|column|setting|identifier|unknown|expression|database|"
@@ -104,9 +97,7 @@ def set_client(client: ClientHandle | None) -> None:
 def get_client() -> ClientHandle:
     """Return the injected client handle, failing closed if none was wired."""
     if _client is None:
-        raise ClickhouseMcpError(
-            "CONFIG_ERROR", "ClickHouse client is not configured"
-        )
+        raise ClickhouseMcpError("CONFIG_ERROR", "ClickHouse client is not configured")
     return _client
 
 
@@ -190,10 +181,8 @@ def clickhouse_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
         )
         try:
             result = fn(*args, **kwargs)
-        except (ClickhouseMcpError, ToolError):
-            logger.error(
-                "tool_call_error", extra={"correlation_id": cid, "tool": fn.__name__}
-            )
+        except ClickhouseMcpError, ToolError:
+            logger.error("tool_call_error", extra={"correlation_id": cid, "tool": fn.__name__})
             raise
         except ValueError as exc:
             message = str(exc).strip() or exc.__class__.__name__

@@ -13,9 +13,7 @@ from clickhouse_mcp.server import load_settings
 from tests.fakes import FakeDriver, make_handle
 
 
-@pytest.mark.parametrize(
-    "name", ["analytics", "A", "_x9", "db_2026"]
-)
+@pytest.mark.parametrize("name", ["analytics", "A", "_x9", "db_2026"])
 def test_valid_identifiers(name: str) -> None:
     assert validate_identifier(name, "database") == name
 
@@ -73,9 +71,7 @@ def test_invalid_sql(sql: str) -> None:
 
 
 def test_select_uses_query_with_database_routing() -> None:
-    driver = FakeDriver(
-        rows=[["click", 42]], columns=("event", "count"), summary={"read_rows": 7}
-    )
+    driver = FakeDriver(rows=[["click", 42]], columns=("event", "count"), summary={"read_rows": 7})
     handle = make_handle(driver, timeout=12.0, max_rows=100)
 
     result = execute(
@@ -239,12 +235,8 @@ def test_create_client_disables_sessions_for_worker_threads(
         captured.update(kwargs)
         return fake_driver
 
-    monkeypatch.setattr(
-        "clickhouse_mcp.client.clickhouse_connect.get_client", fake_get_client
-    )
-    settings = load_settings(
-        {"CLICKHOUSE_HOST": "ch.internal", "CLICKHOUSE_USER": "mcp"}
-    )
+    monkeypatch.setattr("clickhouse_mcp.client.clickhouse_connect.get_client", fake_get_client)
+    settings = load_settings({"CLICKHOUSE_HOST": "ch.internal", "CLICKHOUSE_USER": "mcp"})
 
     handle = create_client(settings)
 

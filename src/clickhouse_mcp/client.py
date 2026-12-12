@@ -33,9 +33,7 @@ _READ_STATEMENT_KEYWORDS = frozenset(
 )
 _INTO_OUTFILE = re.compile(r"\bINTO\s+OUTFILE\b", re.IGNORECASE)
 _DOLLAR_QUOTE = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$")
-_SETTINGS_CLAUSE = re.compile(
-    r"\bSETTINGS\s+[A-Za-z_][A-Za-z0-9_]*\s*=", re.IGNORECASE
-)
+_SETTINGS_CLAUSE = re.compile(r"\bSETTINGS\s+[A-Za-z_][A-Za-z0-9_]*\s*=", re.IGNORECASE)
 _WRAP_ROWS_KEYWORDS = frozenset({"SELECT", "WITH", "EXPLAIN"})
 _FORMAT_CLAUSE = re.compile(r"\bFORMAT\b", re.IGNORECASE)
 _STATISTIC_KEYS = (
@@ -389,10 +387,7 @@ def execute(
             settings=settings,
         )
         columns: list[str] = list(result.column_names or ())
-        rows = [
-            [_json_safe(cell) for cell in row]
-            for row in (result.result_rows or [])
-        ]
+        rows = [[_json_safe(cell) for cell in row] for row in (result.result_rows or [])]
         summary = dict(result.summary or {})
         summary_text = "OK"
     else:
@@ -410,11 +405,7 @@ def execute(
     if truncated:
         rows = rows[:limit]
 
-    statistics = {
-        key: _coerce_stat(summary[key])
-        for key in _STATISTIC_KEYS
-        if key in summary
-    }
+    statistics = {key: _coerce_stat(summary[key]) for key in _STATISTIC_KEYS if key in summary}
     return {
         "database": database,
         "query_id": query_id or str(summary.get("query_id") or ""),
