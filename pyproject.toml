@@ -3,7 +3,7 @@ name = "clickhouse-mcp"
 version = "0.1.0"
 description = "MCP server (stdio) for ClickHouse with per-call database selection and full SQL execution."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 license = { text = "MIT" }
 dependencies = [
     "mcp>=2.3,<3",

@@ -2,10 +2,10 @@
 
 ## Commands and verification tiers
 
-- Install: `uv sync --group dev` (Python >= 3.12; creates `.venv`).
+- Install: `uv sync --group dev` (Python >= 3.14; creates `.venv`).
 - `check` (edit loop): `uv run pyright`.
 - `check:commit`: `uv run pyright` then `uv run pytest -q`.
-- `check:full`: same as `check:commit` (CI runs the Python 3.12 and 3.15 matrix).
+- `check:full`: same as `check:commit` (CI runs the Python 3.14 and 3.15 matrix).
 - Narrow loop: `uv run pytest tests/test_contracts.py -q` after changing a tool
   signature, env var, or module boundary.
 - Run the server: `uv run python -m clickhouse_mcp` with `CLICKHOUSE_HOST` and
