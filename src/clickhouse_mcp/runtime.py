@@ -120,6 +120,7 @@ def _safe_args(
     fn: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]
 ) -> dict[str, Any]:
     """Build a log-safe argument summary; SQL text is never logged."""
+    bound: dict[Any, Any]
     try:
         bound = inspect.signature(fn).bind_partial(*args, **kwargs).arguments
     except TypeError:

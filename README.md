@@ -176,7 +176,7 @@ Docker:
 
 - `uv sync --group dev`
 - `uv run pytest -q` (tests, including the tool-contract checks)
-- `uv run pyright` (type check)
+- `uv run mypy src` (type check)
 - `uv run python -m clickhouse_mcp` (fails fast without host/user)
 - `docker compose up -d` then `$env:CLICKHOUSE_INTEGRATION="1"; uv run pytest -q -m integration`
   for live checks against the seeded ClickHouse

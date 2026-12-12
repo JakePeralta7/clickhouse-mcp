@@ -11,5 +11,4 @@ build/
 Dockerfile
 AGENTS.md
 LICENSE
-pyrightconfig.json
 .env

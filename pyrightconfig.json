@@ -1,8 +1,0 @@
-{
-  "include": ["src"],
-  "exclude": [".venv"],
-  "venvPath": ".",
-  "venv": ".venv",
-  "pythonVersion": "3.14",
-  "reportMissingImports": true
-}

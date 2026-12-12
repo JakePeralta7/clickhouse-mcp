@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - name: Type check
-        run: uv run pyright
+        run: uv run mypy src
       - name: Run tests
         run: uv run pytest -q
 
