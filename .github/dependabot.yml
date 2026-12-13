@@ -1,25 +1,38 @@
 version: 2
 updates:
-  # Python dependencies (pyproject.toml + uv.lock)
-  - package-ecosystem: "pip"
-    directory: "/"
+  - package-ecosystem: uv
+    directory: /
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
+      interval: weekly
+    group:
+      patterns:
+        - '*'
+      dependency-types:
+        - production
+        - development
+    commit-message:
+      prefix: 'ci'
 
-  # Docker base image (FROM python:3.15-slim)
-  - package-ecosystem: "docker"
-    directory: "/"
+  - package-ecosystem: docker
+    directory: /
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:30"
+      interval: weekly
+    group:
+      patterns:
+        - '*'
 
-  # GitHub Actions (from .github/workflows/*.yml)
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  - package-ecosystem: docker-compose
+    directory: /
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "10:00"
+      interval: weekly
+    group:
+      patterns:
+        - '*'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    group:
+      patterns:
+        - '*'
