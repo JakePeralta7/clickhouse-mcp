@@ -4,35 +4,34 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    group:
-      patterns:
-        - '*'
-      dependency-types:
-        - production
-        - development
-    commit-message:
-      prefix: 'ci'
+    groups:
+      python:
+        patterns:
+          - '*'
 
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
-    group:
-      patterns:
-        - '*'
+    groups:
+      docker:
+        patterns:
+          - '*'
 
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
-    group:
-      patterns:
-        - '*'
+    groups:
+      docker-compose:
+        patterns:
+          - '*'
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
-    group:
-      patterns:
-        - '*'
+    groups:
+      github-actions:
+        patterns:
+          - '*'
