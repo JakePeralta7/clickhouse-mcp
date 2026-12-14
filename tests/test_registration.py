@@ -30,9 +30,7 @@ def _fresh_tool_names(
     # Start from the ambient env minus the gate variable so each case pins
     # CLICKHOUSE_ALLOW_WRITE_ACCESS explicitly (unset unless overridden).
     env = {
-        key: value
-        for key, value in os.environ.items()
-        if key != "CLICKHOUSE_ALLOW_WRITE_ACCESS"
+        key: value for key, value in os.environ.items() if key != "CLICKHOUSE_ALLOW_WRITE_ACCESS"
     }
     env.update(env_overrides or {})
     result = subprocess.run(

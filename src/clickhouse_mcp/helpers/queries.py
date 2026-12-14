@@ -33,9 +33,7 @@ def _register_execute_sql() -> None:
         max_rows: MaxRows = None,
     ) -> ExecuteSqlResult:
         """Run one SQL statement in ``database`` (read-only by default)."""
-        return do_execute_sql(
-            runtime.get_client(), database=database, sql=sql, max_rows=max_rows
-        )
+        return do_execute_sql(runtime.get_client(), database=database, sql=sql, max_rows=max_rows)
 
 
 _WRITE_REGISTRARS = (_register_execute_sql,)
