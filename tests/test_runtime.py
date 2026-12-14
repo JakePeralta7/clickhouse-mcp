@@ -6,7 +6,7 @@ import logging
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from clickhouse_mcp import runtime
+from clickhouse_mcp import helpers, runtime
 from clickhouse_mcp.runtime import ClickhouseMcpError
 from tests.fakes import FakeDriver, make_handle
 
@@ -160,6 +160,7 @@ def test_get_client_fails_closed_without_wiring() -> None:
 def test_tool_call_log_carries_the_query_id(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    helpers.register_writes()
     driver = FakeDriver(rows=[["click", 42]], columns=("event", "count"))
     runtime.set_client(make_handle(driver))
     caplog.set_level(logging.DEBUG, logger="clickhouse_mcp.runtime")

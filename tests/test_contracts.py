@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from clickhouse_mcp import runtime
+from clickhouse_mcp import helpers, runtime
 from clickhouse_mcp.server import load_settings
 from tests.fakes import FakeDriver, make_handle
 
@@ -33,6 +35,9 @@ _ENV_READ = re.compile(
 
 
 def _tools() -> object:
+    # Contract tests inspect the full registry, so register the deferred
+    # write tool first. Registration tests cover the read-only tool list.
+    helpers.register_writes()
     return asyncio.run(runtime.mcp.list_tools())
 
 
@@ -162,10 +167,35 @@ def test_boot_check_with_env_example() -> None:
     assert settings.host == "localhost"
     assert settings.user == "mcp_reader"
     assert settings.allow_write_access is False
-    assert {tool.name for tool in _tools()} == EXPECTED_TOOLS
+    # Fresh process through load_settings + register_helpers with the env
+    # example: read-only boot advertises only the read tools. (_tools()
+    # force-registers writes for the full-registry tests and cannot pin
+    # this list; registration tests cover the env-driven wiring too.)
+    code = (
+        "import asyncio, re\n"
+        "from pathlib import Path\n"
+        "from clickhouse_mcp import runtime, server\n"
+        "text = Path('.env.example').read_text(encoding='utf-8')\n"
+        "env = dict(re.findall(r'^([A-Z][A-Z0-9_]*)=(.*)$', text, re.MULTILINE))\n"
+        "settings = server.load_settings(env)\n"
+        "server.register_helpers(settings.allow_write_access)\n"
+        "names = [tool.name for tool in asyncio.run(runtime.mcp.list_tools())]\n"
+        "print(settings.allow_write_access, ' '.join(names))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", code],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    tokens = result.stdout.split()
+    assert tokens[0] == "False"
+    assert set(tokens[1:]) == READ_ONLY_TOOLS
 
 
 def test_invalid_database_surfaces_a_coded_tool_error() -> None:
+    helpers.register_writes()
     runtime.set_client(make_handle(FakeDriver()))
     try:
         with pytest.raises(ToolError) as caught:
