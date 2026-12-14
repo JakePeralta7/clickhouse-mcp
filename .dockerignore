@@ -12,3 +12,4 @@ Dockerfile
 AGENTS.md
 LICENSE
 .env
+secrets/

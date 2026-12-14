@@ -8,6 +8,7 @@ ambient state.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import sys
 from collections.abc import Mapping
@@ -84,8 +85,10 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             timeout = float(timeout_raw)
         except ValueError:
             raise RuntimeError(f"Invalid CLICKHOUSE_TIMEOUT: {timeout_raw!r}") from None
-        if timeout <= 0:
-            raise RuntimeError(f"CLICKHOUSE_TIMEOUT must be positive: {timeout!r}")
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise RuntimeError(
+                f"CLICKHOUSE_TIMEOUT must be a finite positive number: {timeout_raw!r}"
+            )
     else:
         timeout = _DEFAULT_TIMEOUT
 

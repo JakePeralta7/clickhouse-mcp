@@ -70,7 +70,7 @@ def test_port_bounds() -> None:
 
 def test_timeout_validation() -> None:
     assert load_settings({**BASE, "CLICKHOUSE_TIMEOUT": "1.5"}).timeout == 1.5
-    for raw in ("0", "-1", "abc"):
+    for raw in ("0", "-1", "abc", "inf", "-inf", "nan", "Infinity"):
         with pytest.raises(RuntimeError, match="CLICKHOUSE_TIMEOUT"):
             load_settings({**BASE, "CLICKHOUSE_TIMEOUT": raw})
 
