@@ -25,11 +25,23 @@ def do_execute_sql(
     )
 
 
-@runtime.mcp.tool(annotations=runtime.WRITE_CAPABLE)
-def execute_sql(
-    database: DatabaseName,
-    sql: SqlText,
-    max_rows: MaxRows = None,
-) -> ExecuteSqlResult:
-    """Run one SQL statement in ``database`` (read-only by default)."""
-    return do_execute_sql(runtime.get_client(), database=database, sql=sql, max_rows=max_rows)
+def _register_execute_sql() -> None:
+    @runtime.mcp.tool(annotations=runtime.WRITE_CAPABLE)
+    def execute_sql(
+        database: DatabaseName,
+        sql: SqlText,
+        max_rows: MaxRows = None,
+    ) -> ExecuteSqlResult:
+        """Run one SQL statement in ``database`` (read-only by default)."""
+        return do_execute_sql(
+            runtime.get_client(), database=database, sql=sql, max_rows=max_rows
+        )
+
+
+_WRITE_REGISTRARS = (_register_execute_sql,)
+
+
+def register_writes() -> None:
+    """Register this domain's write tools (idempotency is handled centrally)."""
+    for register in _WRITE_REGISTRARS:
+        register()

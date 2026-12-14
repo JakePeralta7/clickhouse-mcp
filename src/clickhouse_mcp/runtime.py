@@ -62,6 +62,12 @@ WRITE_CAPABLE = ToolAnnotations(
 
 correlation_id: ContextVar[str | None] = ContextVar("correlation_id", default=None)
 
+# Set in ``server.main`` from settings (``CLICKHOUSE_ALLOW_WRITE_ACCESS``).
+# Registration-time gating is the primary write gate: ``execute_sql`` is only
+# advertised when this is False. The per-call checks in ``client.execute``
+# remain as defense in depth.
+READ_ONLY_MODE = True
+
 _client: ClientHandle | None = None
 
 _SENSITIVE_KEY = re.compile(r"(token|secret|password|passwd|pwd|credential)", re.IGNORECASE)
@@ -92,6 +98,17 @@ def set_client(client: ClientHandle | None) -> None:
     """Inject the client handle. Production wiring does this in ``main()``."""
     global _client
     _client = client
+
+
+def set_read_only(value: bool) -> None:
+    """Record whether the process is running read-only."""
+    global READ_ONLY_MODE
+    READ_ONLY_MODE = value
+
+
+def is_read_only() -> bool:
+    """Return whether the process is running read-only."""
+    return READ_ONLY_MODE
 
 
 def get_client() -> ClientHandle:

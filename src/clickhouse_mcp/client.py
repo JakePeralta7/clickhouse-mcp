@@ -335,6 +335,9 @@ def execute(
     database = validate_identifier(database, "database")
     statement = validate_sql(sql)
 
+    # Defense in depth: registration-time gating is the primary gate
+    # (execute_sql is not advertised in read-only mode); these per-call
+    # checks still apply when do_execute_sql is reached directly.
     if not handle.settings.allow_write_access and not _is_read_only(statement):
         raise ValueError(
             "sql: write statements are disabled; "
