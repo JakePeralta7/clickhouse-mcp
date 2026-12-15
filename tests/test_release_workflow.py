@@ -102,3 +102,28 @@ def test_immutable_version_tag_gate_between_login_and_build() -> None:
     assert "exit 1" in gate
     # The floating :latest tag is retained by design.
     assert ":latest" in RELEASE
+
+
+def test_immutable_version_tag_gate_fails_closed() -> None:
+    login_at = RELEASE.index("docker/login-action@")
+    build_at = RELEASE.index("docker/build-push-action@")
+    gate = RELEASE[login_at:build_at]
+    # stderr is captured to a file, never discarded to /dev/null.
+    assert "mktemp" in gate
+    assert '2>"$err_file"' in gate
+    assert ">/dev/null 2>&1" not in gate
+    # Success => tag exists: that branch still errors before the elif.
+    inspect_at = gate.index("docker buildx imagetools inspect")
+    elif_at = gate.index("elif grep")
+    else_at = gate.index("else")
+    assert inspect_at < gate.index("already exists") < elif_at
+    # Only recognised not-found evidence proceeds (buildx "not found",
+    # registry MANIFEST_UNKNOWN, HTTP 404).
+    assert re.search(r"grep -Eiq 'not found\|manifest unknown\|404'", gate)
+    assert elif_at < else_at
+    # Fail-closed else branch: print captured stderr and abort.
+    else_branch = gate[else_at:]
+    assert "could not verify tag absence" in else_branch
+    assert 'cat "$err_file"' in else_branch
+    assert "::error::" in else_branch
+    assert "exit 1" in else_branch

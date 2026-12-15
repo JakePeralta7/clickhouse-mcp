@@ -54,8 +54,19 @@ jobs:
       - name: Refuse to overwrite an immutable version tag
         run: |
           image="${{ env.REGISTRY }}/${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}"
-          if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+          # Fail closed: only a recognised not-found from the registry
+          # (buildx "not found", registry MANIFEST_UNKNOWN, or HTTP 404)
+          # proves the version tag is absent; any other inspect failure
+          # (auth, network, registry 5xx) aborts instead of risking overwrite.
+          err_file=$(mktemp)
+          if docker buildx imagetools inspect "$image" >/dev/null 2>"$err_file"; then
             echo "::error::GHCR tag $image already exists; version tags are immutable - bump the version in pyproject.toml and re-run"
+            exit 1
+          elif grep -Eiq 'not found|manifest unknown|404' "$err_file"; then
+            echo "GHCR tag $image not found; proceeding"
+          else
+            echo "::error::could not verify tag absence for $image; docker buildx imagetools inspect failed:"
+            cat "$err_file"
             exit 1
           fi
 
