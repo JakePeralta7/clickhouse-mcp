@@ -1,5 +1,9 @@
 # AGENTS.md
 
+## Purpose
+
+An MCP server (stdio) for ClickHouse. The database is a required argument on every database-touching tool call, not server state, so one server can query many databases. See `README.md`.
+
 ## Commands and verification tiers
 
 - Install: `uv sync --group dev` (Python >= 3.14; creates `.venv`).
