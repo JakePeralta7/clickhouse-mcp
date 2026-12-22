@@ -34,14 +34,25 @@ def test_defaults() -> None:
     assert settings.allow_write_access is False
 
 
-@pytest.mark.parametrize("raw", ["1", "true", "TRUE", "yes", "on"])
-def test_boolean_true_values(raw: str) -> None:
-    assert load_settings({**BASE, "CLICKHOUSE_SECURE": raw}).secure is True
-
-
-@pytest.mark.parametrize("raw", ["0", "false", "FALSE", "no", "off"])
-def test_boolean_false_values(raw: str) -> None:
-    assert load_settings({**BASE, "CLICKHOUSE_VERIFY": raw}).verify is False
+@pytest.mark.parametrize(
+    ("env_var", "raw", "expected"),
+    [
+        ("CLICKHOUSE_SECURE", "1", True),
+        ("CLICKHOUSE_SECURE", "true", True),
+        ("CLICKHOUSE_SECURE", "TRUE", True),
+        ("CLICKHOUSE_SECURE", "yes", True),
+        ("CLICKHOUSE_SECURE", "on", True),
+        ("CLICKHOUSE_VERIFY", "0", False),
+        ("CLICKHOUSE_VERIFY", "false", False),
+        ("CLICKHOUSE_VERIFY", "FALSE", False),
+        ("CLICKHOUSE_VERIFY", "no", False),
+        ("CLICKHOUSE_VERIFY", "off", False),
+    ],
+)
+def test_boolean_values(env_var: str, raw: str, expected: bool) -> None:
+    settings = load_settings({**BASE, env_var: raw})
+    field = env_var.removeprefix("CLICKHOUSE_").lower()
+    assert getattr(settings, field) is expected
 
 
 def test_invalid_boolean() -> None:

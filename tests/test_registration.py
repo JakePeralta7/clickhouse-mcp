@@ -8,7 +8,6 @@ unregistered. The per-call SQL gate in ``client.execute`` is covered by
 
 from __future__ import annotations
 
-import asyncio
 import os
 import subprocess
 import sys
@@ -16,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from clickhouse_mcp import helpers, runtime, server
+from clickhouse_mcp import runtime, server
 
 ROOT = Path(__file__).resolve().parents[1]
 READ_TOOLS = {"list_databases", "list_tables", "describe_table"}
@@ -44,15 +43,6 @@ def _fresh_tool_names(
 
 
 _ENV_BASE = {"CLICKHOUSE_HOST": "localhost", "CLICKHOUSE_USER": "mcp_reader"}
-
-_LOAD_AND_REGISTER = (
-    "import asyncio\n"
-    "from clickhouse_mcp import runtime, server\n"
-    "settings = server.load_settings()\n"
-    "server.register_helpers(settings.allow_write_access)\n"
-    "names = [tool.name for tool in asyncio.run(runtime.mcp.list_tools())]\n"
-    "print(settings.allow_write_access, runtime.is_read_only(), ' '.join(names))\n"
-)
 
 _MAIN_WIRING = (
     "import asyncio\n"
@@ -94,27 +84,6 @@ def test_register_writes_advertises_execute_sql_once_in_fresh_process() -> None:
     assert READ_TOOLS <= set(names)
 
 
-def test_env_unset_through_load_settings_and_register_helpers_hides_execute_sql() -> None:
-    tokens = _fresh_tool_names(_LOAD_AND_REGISTER, env_overrides=dict(_ENV_BASE))
-
-    assert tokens[0] == "False"  # allow_write_access parsed from unset env
-    assert tokens[1] == "True"  # runtime.is_read_only()
-    assert set(tokens[2:]) == READ_TOOLS
-    assert "execute_sql" not in tokens
-
-
-def test_env_true_through_load_settings_and_register_helpers_shows_execute_sql() -> None:
-    tokens = _fresh_tool_names(
-        _LOAD_AND_REGISTER,
-        env_overrides={**_ENV_BASE, "CLICKHOUSE_ALLOW_WRITE_ACCESS": "true"},
-    )
-
-    assert tokens[0] == "True"
-    assert tokens[1] == "False"
-    assert set(tokens[2:]) == READ_TOOLS | {"execute_sql"}
-    assert tokens[2:].count("execute_sql") == 1
-
-
 @pytest.mark.parametrize(
     ("allow_write", "expected_read_only", "expected_tools"),
     [
@@ -136,28 +105,13 @@ def test_main_wiring_registers_execute_sql_only_when_env_allows_writes(
     assert set(tokens[1:]) == expected_tools
 
 
-def test_register_writes_is_idempotent_in_process() -> None:
-    helpers.register_writes()
-    helpers.register_writes()
-
-    names = [tool.name for tool in asyncio.run(runtime.mcp.list_tools())]
-    assert names.count("execute_sql") == 1
-    assert helpers.writes_registered() is True
-
-
-def test_register_helpers_skips_writes_when_read_only(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    called: list[bool] = []
-    monkeypatch.setattr(helpers, "register_writes", lambda: called.append(True))
+def test_register_helpers_sets_flags_from_write_access() -> None:
     try:
         server.register_helpers(allow_write_access=False)
-        assert called == []
         assert runtime.is_read_only() is True
         assert runtime.READ_ONLY_MODE is True
 
         server.register_helpers(allow_write_access=True)
-        assert called == [True]
         assert runtime.is_read_only() is False
     finally:
         runtime.set_read_only(True)

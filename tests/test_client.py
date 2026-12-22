@@ -45,13 +45,12 @@ def test_sql_allows_trailing_semicolon_and_string_semicolon() -> None:
     assert validate_sql("SELECT 'a;b';  ") == "SELECT 'a;b'"
 
 
-def test_sql_allows_dollar_quoted_semicolon() -> None:
-    assert validate_sql("SELECT $$a;b$$") == "SELECT $$a;b$$"
-
-
-def test_dollar_quoted_comments_are_preserved() -> None:
-    cleaned = validate_sql("SELECT $tag$--x$tag$")
-    assert "--x" in cleaned
+@pytest.mark.parametrize(
+    "sql",
+    ["SELECT $$a;b$$", "SELECT $tag$--x$tag$"],
+)
+def test_dollar_quoted_sql_is_preserved(sql: str) -> None:
+    assert validate_sql(sql) == sql
 
 
 def test_sql_blanks_comments_but_not_quoted_text() -> None:
@@ -128,20 +127,26 @@ def test_query_parameters_are_forwarded() -> None:
     assert driver.query_calls[0]["parameters"] == {"database": "analytics"}
 
 
-def test_select_is_wrapped_with_an_outer_limit() -> None:
+@pytest.mark.parametrize(
+    ("sql", "allow_write_access", "expected"),
+    [
+        ("SELECT 1", False, "SELECT * FROM (SELECT 1) LIMIT 6"),
+        ("SHOW TABLES", False, "SHOW TABLES"),
+        ("DESCRIBE TABLE t", False, "DESCRIBE TABLE t"),
+        ("SELECT 1 FORMAT JSON", False, "SELECT 1 FORMAT JSON"),
+        ("SELECT 1 SETTINGS max_threads=4", True, "SELECT 1 SETTINGS max_threads=4"),
+    ],
+)
+def test_statement_wrapping(sql: str, allow_write_access: bool, expected: str) -> None:
     driver = FakeDriver()
-    execute(make_handle(driver), "analytics", "SELECT 1", max_rows=5)
+    execute(
+        make_handle(driver, allow_write_access=allow_write_access),
+        "analytics",
+        sql,
+        max_rows=5,
+    )
 
-    assert driver.query_calls[0]["statement"] == "SELECT * FROM (SELECT 1) LIMIT 6"
-
-
-def test_show_and_describe_are_not_wrapped() -> None:
-    driver = FakeDriver()
-    execute(make_handle(driver), "analytics", "SHOW TABLES", max_rows=5)
-    execute(make_handle(driver), "analytics", "DESCRIBE TABLE t", max_rows=5)
-
-    assert driver.query_calls[0]["statement"] == "SHOW TABLES"
-    assert driver.query_calls[1]["statement"] == "DESCRIBE TABLE t"
+    assert driver.query_calls[0]["statement"] == expected
 
 
 def test_exists_uses_the_query_path() -> None:
@@ -153,25 +158,6 @@ def test_exists_uses_the_query_path() -> None:
     assert not driver.command_calls
 
 
-def test_format_and_settings_queries_are_not_wrapped() -> None:
-    driver = FakeDriver()
-    execute(
-        make_handle(driver),
-        "analytics",
-        "SELECT 1 FORMAT JSON",
-        max_rows=5,
-    )
-    execute(
-        make_handle(driver, allow_write_access=True),
-        "analytics",
-        "SELECT 1 SETTINGS max_threads=4",
-        max_rows=5,
-    )
-
-    assert driver.query_calls[0]["statement"] == "SELECT 1 FORMAT JSON"
-    assert driver.query_calls[1]["statement"] == "SELECT 1 SETTINGS max_threads=4"
-
-
 def test_rows_are_truncated_at_hard_cap() -> None:
     driver = FakeDriver(rows=[[i] for i in range(5)], columns=("n",))
     result = execute(make_handle(driver, max_rows=3), "analytics", "SELECT n FROM t")
@@ -181,24 +167,28 @@ def test_rows_are_truncated_at_hard_cap() -> None:
     assert result["truncated"] is True
 
 
-def test_non_finite_floats_are_nulled() -> None:
-    driver = FakeDriver(
-        rows=[[float("nan"), float("inf"), float("-inf")]],
-        columns=("nan", "inf", "neg_inf"),
-    )
+@pytest.mark.parametrize(
+    ("rows", "columns", "expected"),
+    [
+        (
+            [[float("nan"), float("inf"), float("-inf")]],
+            ("nan", "inf", "neg_inf"),
+            [[None, None, None]],
+        ),
+        (
+            [[[1.0, float("nan")], {"x": float("inf")}]],
+            ("arr", "map"),
+            [[[1.0, None], {"x": None}]],
+        ),
+    ],
+)
+def test_non_finite_floats_are_nulled(
+    rows: list[list[object]], columns: tuple[str, ...], expected: list[list[object]]
+) -> None:
+    driver = FakeDriver(rows=rows, columns=columns)
     result = execute(make_handle(driver), "analytics", "SELECT 1")
 
-    assert result["data"] == [[None, None, None]]
-
-
-def test_nested_non_finite_floats_are_nulled() -> None:
-    driver = FakeDriver(
-        rows=[[[1.0, float("nan")], {"x": float("inf")}]],
-        columns=("arr", "map"),
-    )
-    result = execute(make_handle(driver), "analytics", "SELECT 1")
-
-    assert result["data"] == [[[1.0, None], {"x": None}]]
+    assert result["data"] == expected
 
 
 def test_statistics_are_numeric() -> None:

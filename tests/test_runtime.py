@@ -65,74 +65,42 @@ def test_correlation_id_is_set_during_call_and_reset_after() -> None:
     assert runtime.get_correlation_id() is None
 
 
-def test_sql_is_redacted_from_logs(caplog: pytest.LogCaptureFixture) -> None:
+@pytest.mark.parametrize("positional", [True, False])
+def test_sql_is_redacted_from_logs(caplog: pytest.LogCaptureFixture, positional: bool) -> None:
     caplog.set_level(logging.DEBUG, logger="clickhouse_mcp.runtime")
 
     @runtime.clickhouse_errors
     def tool(database: str, sql: str) -> str:
         return "ok"
 
-    assert tool(database="analytics", sql="SELECT secret_literal") == "ok"
+    if positional:
+        result = tool("analytics", "SELECT secret_literal")
+    else:
+        result = tool(database="analytics", sql="SELECT secret_literal")
+    assert result == "ok"
     safe_args = next(record.safe_args for record in caplog.records if hasattr(record, "safe_args"))
     assert safe_args["sql"] == "[REDACTED]"
     assert "secret_literal" not in str(safe_args)
 
 
-def test_positional_sql_is_also_redacted(caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level(logging.DEBUG, logger="clickhouse_mcp.runtime")
-
-    @runtime.clickhouse_errors
-    def tool(database: str, sql: str) -> str:
-        return "ok"
-
-    assert tool("analytics", "SELECT secret_literal") == "ok"
-    safe_args = next(record.safe_args for record in caplog.records if hasattr(record, "safe_args"))
-    assert safe_args["sql"] == "[REDACTED]"
-    assert "secret_literal" not in str(safe_args)
-
-
-def test_driver_message_redacts_quoted_literals() -> None:
+@pytest.mark.parametrize(
+    ("message", "secret", "expected_fragment"),
+    [
+        ("Syntax error near 'top_secret_value'", "top_secret_value", "[REDACTED]"),
+        ("Syntax error near $$top_secret_value$$", "top_secret_value", "[REDACTED]"),
+        ("connect to http://alice:s3cr3t@ch.internal failed", "s3cr3t", "alice:[REDACTED]@"),
+        ("Authorization: Bearer abc.def-123", "abc.def-123", "Bearer [REDACTED]"),
+    ],
+)
+def test_driver_message_is_redacted(message: str, secret: str, expected_fragment: str) -> None:
     @runtime.clickhouse_errors
     def fails() -> None:
-        raise RuntimeError("Syntax error near 'top_secret_value'")
+        raise RuntimeError(message)
 
     with pytest.raises(ClickhouseMcpError) as caught:
         fails()
-    assert "top_secret_value" not in str(caught.value)
-    assert "[REDACTED]" in str(caught.value)
-
-
-def test_driver_message_redacts_dollar_literals() -> None:
-    @runtime.clickhouse_errors
-    def fails() -> None:
-        raise RuntimeError("Syntax error near $$top_secret_value$$")
-
-    with pytest.raises(ClickhouseMcpError) as caught:
-        fails()
-    assert "top_secret_value" not in str(caught.value)
-    assert "[REDACTED]" in str(caught.value)
-
-
-def test_driver_message_redacts_url_credentials() -> None:
-    @runtime.clickhouse_errors
-    def fails() -> None:
-        raise RuntimeError("connect to http://alice:s3cr3t@ch.internal failed")
-
-    with pytest.raises(ClickhouseMcpError) as caught:
-        fails()
-    assert "s3cr3t" not in str(caught.value)
-    assert "alice:[REDACTED]@" in str(caught.value)
-
-
-def test_driver_message_redacts_bearer_tokens() -> None:
-    @runtime.clickhouse_errors
-    def fails() -> None:
-        raise RuntimeError("Authorization: Bearer abc.def-123")
-
-    with pytest.raises(ClickhouseMcpError) as caught:
-        fails()
-    assert "abc.def-123" not in str(caught.value)
-    assert "Bearer [REDACTED]" in str(caught.value)
+    assert secret not in str(caught.value)
+    assert expected_fragment in str(caught.value)
 
 
 def test_driver_message_keeps_diagnostic_identifiers() -> None:

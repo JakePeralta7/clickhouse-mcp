@@ -50,27 +50,17 @@ def _job_permissions(job: str) -> dict[str, str]:
 def test_every_action_is_sha_pinned() -> None:
     uses = _USES.findall(RELEASE)
     assert uses, "release.yml has no uses: entries"
+    assert {ref.partition("@")[0] for ref in uses} == set(EXPECTED_PINS)
     for ref in uses:
         action, _, pin = ref.partition("@")
         assert _SHA_PIN.fullmatch(pin), f"{action} is not pinned to a 40-hex SHA: {ref}"
+        assert pin == EXPECTED_PINS[action], f"{action} pin drifted from template: {ref}"
 
 
-def test_action_pins_match_the_template() -> None:
-    found = {ref.partition("@")[0]: ref.partition("@")[2] for ref in _USES.findall(RELEASE)}
-    for action, sha in EXPECTED_PINS.items():
-        assert found.get(action) == sha, action
-
-
-def test_no_workflow_level_permissions() -> None:
+def test_permissions_are_least_privilege() -> None:
     head = RELEASE.split("jobs:", 1)[0]
     assert not re.search(r"^permissions:", head, re.MULTILINE)
-
-
-def test_no_contents_write_anywhere() -> None:
     assert not re.search(r"contents:\s*write", RELEASE)
-
-
-def test_job_permissions_are_least_privilege() -> None:
     assert _job_permissions("test") == {"contents": "read"}
     assert _job_permissions("docker") == {
         "contents": "read",
