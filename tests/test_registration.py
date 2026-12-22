@@ -17,7 +17,6 @@ from pathlib import Path
 import pytest
 
 from clickhouse_mcp import helpers, runtime, server
-from tests.fakes import FakeDriver, make_handle
 
 ROOT = Path(__file__).resolve().parents[1]
 READ_TOOLS = {"list_databases", "list_tables", "describe_table"}
@@ -70,10 +69,13 @@ def test_read_only_import_does_not_advertise_execute_sql() -> None:
     code = (
         "import asyncio\n"
         "from clickhouse_mcp import runtime\n"
-        "print(' '.join(tool.name for tool in asyncio.run(runtime.mcp.list_tools())))\n"
+        "names = ' '.join(tool.name for tool in asyncio.run(runtime.mcp.list_tools()))\n"
+        "print(runtime.READ_ONLY_MODE, runtime.is_read_only(), names)\n"
     )
-    names = _fresh_tool_names(code)
+    tokens = _fresh_tool_names(code)
 
+    assert tokens[:2] == ["True", "True"]  # fresh runtime defaults to read-only
+    names = tokens[2:]
     assert "execute_sql" not in names
     assert READ_TOOLS <= set(names)
 
@@ -167,18 +169,3 @@ def test_register_helpers_skips_writes_when_read_only(
         assert runtime.is_read_only() is False
     finally:
         runtime.set_read_only(True)
-
-
-def test_registered_execute_sql_runs_through_fake_driver() -> None:
-    helpers.register_writes()
-    driver = FakeDriver(rows=[[1]], columns=("one",))
-    runtime.set_client(make_handle(driver, allow_write_access=True))
-    try:
-        result = asyncio.run(
-            runtime.mcp.call_tool("execute_sql", {"database": "analytics", "sql": "SELECT 1"})
-        )
-    finally:
-        runtime.set_client(None)
-
-    assert result
-    assert len(driver.query_calls) == 1

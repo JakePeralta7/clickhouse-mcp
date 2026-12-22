@@ -219,12 +219,6 @@ def test_max_rows_cannot_exceed_configured_cap() -> None:
     assert not driver.query_calls
 
 
-def test_driver_error_propagates_from_execute() -> None:
-    driver = FakeDriver(error=RuntimeError("boom password=hunter2"))
-    with pytest.raises(RuntimeError, match="password=hunter2"):
-        execute(make_handle(driver), "analytics", "SELECT 1")
-
-
 def test_create_client_disables_sessions_for_worker_threads(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

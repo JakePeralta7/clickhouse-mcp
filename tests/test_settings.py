@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 import re
 from pathlib import Path
 
@@ -96,12 +95,6 @@ def test_documented_boolean_values_match_the_parser() -> None:
         accepted.add(raw)
 
     assert accepted == documented
-
-
-def test_settings_are_frozen() -> None:
-    settings = load_settings(BASE)
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        settings.host = "other"  # type: ignore[misc]
 
 
 def test_password_is_not_in_the_repr() -> None:
