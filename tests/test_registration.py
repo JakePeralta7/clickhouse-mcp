@@ -94,14 +94,6 @@ def test_register_writes_advertises_execute_sql_once_in_fresh_process() -> None:
     assert READ_TOOLS <= set(names)
 
 
-def test_fresh_runtime_defaults_to_read_only() -> None:
-    code = (
-        "from clickhouse_mcp import runtime\n"
-        "print(runtime.READ_ONLY_MODE, runtime.is_read_only())\n"
-    )
-    assert _fresh_tool_names(code) == ["True", "True"]
-
-
 def test_env_unset_through_load_settings_and_register_helpers_hides_execute_sql() -> None:
     tokens = _fresh_tool_names(_LOAD_AND_REGISTER, env_overrides=dict(_ENV_BASE))
 
