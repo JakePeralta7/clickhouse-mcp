@@ -10,22 +10,31 @@ take a ``ClientHandle`` first, so tests never go through MCP transport.
 
 from __future__ import annotations
 
+from clickhouse_mcp import runtime
 from clickhouse_mcp.helpers import databases, queries, tables
-
-# Modules with write-capable tools to defer. ``databases`` and ``tables``
-# register read-only tools at import and have no writes to defer.
-_MODULES = (queries,)
+from clickhouse_mcp.results import ExecuteSqlResult
+from clickhouse_mcp.schema import DatabaseName, MaxRows, SqlText
 
 _writes_registered = False
 
 
 def register_writes() -> None:
-    """Register write tools for every domain exactly once."""
+    """Register write-capable tools exactly once."""
     global _writes_registered
     if _writes_registered:
         return
-    for module in _MODULES:
-        module.register_writes()
+
+    @runtime.mcp.tool(annotations=runtime.WRITE_CAPABLE)
+    def execute_sql(
+        database: DatabaseName,
+        sql: SqlText,
+        max_rows: MaxRows = None,
+    ) -> ExecuteSqlResult:
+        """Run one SQL statement in ``database`` (read-only by default)."""
+        return queries.do_execute_sql(
+            runtime.get_client(), database=database, sql=sql, max_rows=max_rows
+        )
+
     _writes_registered = True
 
 

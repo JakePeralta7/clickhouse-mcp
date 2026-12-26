@@ -45,8 +45,10 @@ client handle instead of a global HTTP client.
   (not `dict[str, Any]`) gives the SDK a real `outputSchema` and validates
   `structuredContent`.
 - `src/clickhouse_mcp/helpers/` — one module per domain (`databases`, `tables`,
-  `queries`). Each has plain synchronous `do_*(client, ...)` helpers plus thin
-  `@mcp.tool` registrations. Tests call `do_*` directly with a fake driver.
+  `queries`). Each has plain synchronous `do_*(client, ...)` helpers; read-only
+  `@mcp.tool` wrappers register at import, and the deferred write-capable
+  `execute_sql` wrapper is registered by `helpers.register_writes()`. Tests call
+  `do_*` directly with a fake driver.
 - Entrypoint: `python -m clickhouse_mcp` -> `__main__.py` -> `server.main()`.
   Importing `clickhouse_mcp.helpers.*` registers tools as a side effect.
 - `database` is NEVER global state. There is no `CLICKHOUSE_DATABASE` setting,
