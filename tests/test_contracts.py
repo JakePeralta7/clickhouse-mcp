@@ -12,7 +12,7 @@ import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from clickhouse_mcp import helpers, runtime
-from clickhouse_mcp.server import load_settings
+from clickhouse_mcp.settings import load_settings
 from tests.fakes import FakeDriver, make_handle
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -175,9 +175,10 @@ def test_boot_check_with_env_example() -> None:
         "import asyncio, re\n"
         "from pathlib import Path\n"
         "from clickhouse_mcp import runtime, server\n"
+        "from clickhouse_mcp.settings import load_settings\n"
         "text = Path('.env.example').read_text(encoding='utf-8')\n"
         "env = dict(re.findall(r'^([A-Z][A-Z0-9_]*)=(.*)$', text, re.MULTILINE))\n"
-        "settings = server.load_settings(env)\n"
+        "settings = load_settings(env)\n"
         "server.register_helpers(settings.allow_write_access)\n"
         "names = [tool.name for tool in asyncio.run(runtime.mcp.list_tools())]\n"
         "print(settings.allow_write_access, ' '.join(names))\n"

@@ -20,7 +20,7 @@ from clickhouse_mcp.helpers.databases import do_list_databases
 from clickhouse_mcp.helpers.queries import do_execute_sql
 from clickhouse_mcp.helpers.tables import do_describe_table, do_list_tables
 from clickhouse_mcp.runtime import ClickhouseMcpError
-from clickhouse_mcp.server import load_settings
+from clickhouse_mcp.settings import load_settings
 
 pytestmark = [
     pytest.mark.integration,

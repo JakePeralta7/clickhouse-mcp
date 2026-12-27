@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from clickhouse_mcp.server import load_settings
+from clickhouse_mcp.settings import load_settings
 
 BASE = {"CLICKHOUSE_HOST": "ch.internal", "CLICKHOUSE_USER": "mcp"}
 README = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")

@@ -9,7 +9,7 @@ from clickhouse_mcp.client import (
     validate_page,
     validate_sql,
 )
-from clickhouse_mcp.server import load_settings
+from clickhouse_mcp.settings import load_settings
 from tests.fakes import FakeDriver, make_handle
 
 

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from clickhouse_mcp.client import ClientHandle
-from clickhouse_mcp.server import Settings
+from clickhouse_mcp.settings import Settings
 
 
 @dataclass

@@ -29,8 +29,11 @@ This repo follows the conventions of `forgejo-mcp` with two deliberate
 deviations: a leaf `runtime.py` instead of an import cycle, and a ClickHouse
 client handle instead of a global HTTP client.
 
-- `src/clickhouse_mcp/server.py`: `load_settings(env)` -> frozen `Settings` ->
-  `create_client` -> stderr logging -> `runtime.mcp.run(transport="stdio")`.
+- `src/clickhouse_mcp/settings.py`: frozen `Settings` and `load_settings(env)`
+  validation.
+- `src/clickhouse_mcp/server.py`: thin wiring/entrypoint: `load_settings(env)` ->
+  frozen `Settings` -> `create_client` -> stderr logging ->
+  `runtime.mcp.run(transport="stdio")`.
 - `src/clickhouse_mcp/runtime.py`: the single `MCPServer`, injected client
   handle, `ContextVar` correlation ID, `ClickhouseMcpError`, and the
   `clickhouse_errors` decorator. Helpers import this module; it imports no

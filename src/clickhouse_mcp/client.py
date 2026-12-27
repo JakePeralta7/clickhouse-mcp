@@ -19,7 +19,7 @@ from clickhouse_mcp._version import __version__
 from clickhouse_mcp.results import ExecuteSqlResult
 
 if TYPE_CHECKING:
-    from clickhouse_mcp.server import Settings
+    from clickhouse_mcp.settings import Settings
 
 _NAME = "clickhouse-mcp"
 
