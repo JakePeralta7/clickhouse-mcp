@@ -19,7 +19,7 @@ architecture, SDK v2, ClickHouse and testing rationale).
 - mypy config is `[tool.mypy]` in `pyproject.toml`; install deps before trusting editor "import could not be resolved" diagnostics.
 - Dev shell is Windows PowerShell: prefer temp `.py` files over inline `python -c "..."`.
 
-## Layout and module boundaries
+## Layout
 
 Follows `forgejo-mcp` conventions; deviations: leaf `runtime.py` (no import cycle), ClickHouse client handle (no global HTTP client).
 
