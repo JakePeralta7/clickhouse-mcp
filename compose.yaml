@@ -1,6 +1,6 @@
 services:
   clickhouse:
-    image: clickhouse/clickhouse-server:26.7
+    image: clickhouse/clickhouse-server:26.9
     environment:
       CLICKHOUSE_USER: default
       CLICKHOUSE_PASSWORD: audit
