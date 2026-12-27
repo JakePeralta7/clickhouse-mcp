@@ -182,5 +182,6 @@ Docker:
   for live checks against the seeded ClickHouse
 - `evals/README.md` for the ten-question evaluation set
 
-See `AGENTS.md` for the module layout, verification tiers and the add-a-tool
-recipe.
+See `AGENTS.md` for the commands, verification tiers, layout and add-a-tool recipe;
+`docs/architecture.md` has the detailed architecture, SDK v2, ClickHouse and testing
+rationale.
