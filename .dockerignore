@@ -10,6 +10,7 @@ build/
 .github/
 Dockerfile
 AGENTS.md
+docs/
 LICENSE
 .env
 secrets/

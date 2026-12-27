@@ -73,7 +73,7 @@ a global HTTP client.
 - One statement per tool call. `client.validate_sql` blanks comments, respects quoted
   text, ignores trailing semicolons, and rejects a second statement.
 - `execute` sets `max_execution_time`, `max_result_rows`, `max_block_size` and
-  `result_overflow_mode=break`; callers receive `truncated` when the cap bit. The
+  `result_overflow_mode=break`; callers receive `truncated` when the cap bites. The
   matching `max_block_size` keeps `break` from returning a full 65,536-row block, and
   row-returning `SELECT`/`WITH`/`EXPLAIN` statements are wrapped in
   `SELECT * FROM (<sql>) LIMIT n+1` so the transfer cap is real. `FORMAT` and `SETTINGS`
