@@ -80,6 +80,12 @@ def test_sbom_and_provenance_attestations_enabled() -> None:
     assert re.search(r"^\s+provenance:\s*true\s*$", RELEASE, re.MULTILINE)
 
 
+def _gate_block() -> str:
+    login_at = RELEASE.index("docker/login-action@")
+    build_at = RELEASE.index("docker/build-push-action@")
+    return RELEASE[login_at:build_at]
+
+
 def test_immutable_version_tag_gate_between_login_and_build() -> None:
     login_at = RELEASE.index("docker/login-action@")
     gate_at = RELEASE.index("docker buildx imagetools inspect")
@@ -88,32 +94,59 @@ def test_immutable_version_tag_gate_between_login_and_build() -> None:
     gate = RELEASE[login_at:build_at]
     assert "${{ steps.meta.outputs.version }}" in gate
     assert "${{ steps.meta.outputs.image }}" in gate
-    assert "::error::" in gate
-    assert "exit 1" in gate
+    assert re.search(r"^[ \t]+id:[ \t]*version-tag[ \t]*$", gate, re.MULTILINE)
     # The floating :latest tag is retained by design.
     assert ":latest" in RELEASE
 
 
-def test_immutable_version_tag_gate_fails_closed() -> None:
-    login_at = RELEASE.index("docker/login-action@")
-    build_at = RELEASE.index("docker/build-push-action@")
-    gate = RELEASE[login_at:build_at]
+def test_existing_version_tag_skips_publish_instead_of_failing() -> None:
+    gate = _gate_block()
+    inspect_at = gate.index("docker buildx imagetools inspect")
+    elif_at = gate.index("elif grep")
+    success_branch = gate[inspect_at:elif_at]
+    # Existing immutable version tag is a graceful no-op skip: record
+    # publish=false, emit a notice, and exit 0 instead of failing the run.
+    assert 'echo "publish=false" >> "$GITHUB_OUTPUT"' in success_branch
+    assert "::notice::" in success_branch
+    assert "already exists" in success_branch
+    assert "skipping publish" in success_branch
+    assert "exit 0" in success_branch
+    assert "exit 1" not in success_branch
+    assert "::error::" not in success_branch
+
+
+def test_absent_version_tag_proceeds_and_inspect_errors_fail_closed() -> None:
+    gate = _gate_block()
+    inspect_at = gate.index("docker buildx imagetools inspect")
+    elif_at = gate.index("elif grep")
+    else_at = gate.index("else")
+    assert inspect_at < elif_at < else_at
     # stderr is captured to a file, never discarded to /dev/null.
     assert "mktemp" in gate
     assert '2>"$err_file"' in gate
     assert ">/dev/null 2>&1" not in gate
-    # Success => tag exists: that branch still errors before the elif.
-    inspect_at = gate.index("docker buildx imagetools inspect")
-    elif_at = gate.index("elif grep")
-    else_at = gate.index("else")
-    assert inspect_at < gate.index("already exists") < elif_at
     # Only recognised not-found evidence proceeds (buildx "not found",
-    # registry MANIFEST_UNKNOWN, HTTP 404).
+    # registry MANIFEST_UNKNOWN, HTTP 404), and records publish=true.
     assert re.search(r"grep -Eiq 'not found\|manifest unknown\|404'", gate)
-    assert elif_at < else_at
-    # Fail-closed else branch: print captured stderr and abort.
+    not_found_branch = gate[elif_at:else_at]
+    assert 'echo "publish=true" >> "$GITHUB_OUTPUT"' in not_found_branch
+    assert "not found; proceeding" in not_found_branch
+    assert 'echo "publish=false"' not in not_found_branch
+    # Fail-closed else branch: print captured stderr and abort without output.
     else_branch = gate[else_at:]
     assert "could not verify tag absence" in else_branch
     assert 'cat "$err_file"' in else_branch
     assert "::error::" in else_branch
     assert "exit 1" in else_branch
+    assert "publish=" not in else_branch
+
+
+def test_build_step_runs_only_when_publish_is_true() -> None:
+    gate = _gate_block()
+    gate_id = re.search(r"^[ \t]+id:[ \t]*(\S+)[ \t]*$", gate, re.MULTILINE)
+    assert gate_id is not None
+    step_id = gate_id.group(1)
+    assert step_id == "version-tag"
+    build_step = RELEASE[RELEASE.index("docker/build-push-action@") :]
+    condition = rf"^[ \t]+if:[ \t]*steps\.{re.escape(step_id)}\.outputs\.publish == 'true'[ \t]*$"
+    assert re.search(condition, build_step, re.MULTILINE)
